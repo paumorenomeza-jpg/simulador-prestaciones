@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Calculadora de Prestaciones Laborales</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: auto;
+      padding: 20px;
+    }
+    .pantalla { display: none; }
+    .pantalla.active { display: block; }
+    label { display: block; margin-top: 10px; }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px;
+      width: 100%;
+      background-color: #0056b3;
+      color: white;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .glosario details { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h2>Calculadora de Prestaciones Laborales</h2>
+<!-- Pantalla 1 -->
+<div class="pantalla active" id="pantalla1">
+  <label>Nombre completo:</label>
+  <input type="text" id="nombreUsuario" />
+  <label>Ocupación:</label>
+  <input type="text" id="ocupacionUsuario" />
+  <button onclick="validarYContinuar()">Continuar</button>
+</div>
+
+<!-- Pantalla 2 -->
+<div class="pantalla" id="pantalla2">
+  <label>Salario diario (MXN):</label>
+  <input type="number" id="salarioDiario" />
+  <label>Días laborados en el año:</label>
+  <input type="number" id="diasLaborados" value="365" />
+  <label>Días de vacaciones:</label>
+  <input type="number" id="diasVacaciones" value="12" />
+  <label>Prima vacacional (%):</label>
+  <input type="number" id="primaVacacional" value="25" />
+  <label>Días de aguinaldo:</label>
+  <input type="number" id="diasAguinaldo" value="15" />
+  <label>Antigüedad (años):</label>
+  <input type="number" id="antiguedad" value="1" />
+  <label>Horas extra trabajadas por semana:</label>
+  <input type="number" id="horasExtra" value="0" />
+  <label>Domingos trabajados al año:</label>
+  <input type="number" id="domingosTrabajados" value="0" />
+  <button onclick="calcular()">Calcular prestaciones</button>
+</div>
+
+<!-- Pantalla 3 -->
+<div class="pantalla" id="pantalla3">
+  <div id="resultado"></div>
+  <button onclick="exportarPDF()">Exportar a PDF</button>
+
+  <div class="glosario">
+    <h3>📘 Glosario Legal</h3>
+    <details><summary>Aguinaldo</summary><p>Pago anual mínimo de 15 días de salario.</p></details>
+    <details><summary>Prima vacacional</summary><p>25% adicional sobre vacaciones.</p></details>
+    <details><summary>Indemnización</summary><p>Compensación por despido injustificado.</p></details>
+    <details><summary>Horas extra</summary><p>Las primeras 9 horas semanales se pagan al doble, las siguientes al triple.</p></details>
+    <details><summary>Prima dominical</summary><p>25% adicional por cada domingo trabajado.</p></details>
+  </div>
+</div>
+
+<script>
+  function mostrarPantalla(id) {
+    document.querySelectorAll('.pantalla').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function validarYContinuar() {
+    const nombre = document.getElementById('nombreUsuario').value.trim();
+    const ocupacion = document.getElementById('ocupacionUsuario').value.trim();
+    if (!nombre || !ocupacion) {
+      alert("Completa nombre y ocupación.");
+      return;
+    }
+    mostrarPantalla('pantalla2');
+  }
+
+  function calcular() {
+    const salario = parseFloat(document.getElementById('salarioDiario').value);
+    const dias = parseInt(document.getElementById('diasLaborados').value);
+    const vac = parseInt(document.getElementById('diasVacaciones').value);
+    const prima = parseFloat(document.getElementById('primaVacacional').value);
+    const aguinaldo = parseInt(document.getElementById('diasAguinaldo').value);
+    const antiguedad = parseInt(document.getElementById('antiguedad').value);
+    const horasExtra = parseInt(document.getElementById('horasExtra').value);
+    const domingosTrabajados = parseInt(document.getElementById('domingosTrabajados').value);
+
+    const mensual = salario * 30;
+    const anual = salario * dias;
+    const aguinaldoProp = (salario * aguinaldo * dias) / 365;
+    const vacProp = (vac * dias) / 365;
+    const primaProp = salario * vacProp * (prima / 100);
+    const indemnizacion = mensual * 3 + primaProp + aguinaldoProp + salario * 20 * antiguedad + salario * 12 * antiguedad;
+
+    const pagoHorasExtra = (() => {
+      const dobles = Math.min(horasExtra, 9);
+      const triples = Math.max(horasExtra - 9, 0);
+      return (dobles * salario / 8 * 2) + (triples * salario / 8 * 3);
+    })();
+
+    const pagoPrimaDominical = domingosTrabajados * salario * 0.25;
+    const total = indemnizacion + pagoHorasExtra + pagoPrimaDominical;
+
+    document.getElementById('resultado').innerHTML = `
+      <h3>Resultados para ${document.getElementById('nombreUsuario').value}</h3>
+      <p><strong>Salario mensual:</strong> $${mensual.toFixed(2)}</p>
+      <p><strong>Salario anual:</strong> $${anual.toFixed(2)}</p>
+      <p><strong>Aguinaldo proporcional:</strong> $${aguinaldoProp.toFixed(2)}</p>
+      <p><strong>Prima vacacional proporcional:</strong> $${primaProp.toFixed(2)}</p>
+      <p><strong>Pago por horas extra:</strong> $${pagoHorasExtra.toFixed(2)}</p>
+      <p><strong>Prima dominical:</strong> $${pagoPrimaDominical.toFixed(2)}</p>
+      <p><strong>Total estimado por despido:</strong> $${total.toFixed(2)}</p>
+    `;
+    mostrarPantalla('pantalla3');
+  }
+
+  function exportarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const nombre = document.getElementById('nombreUsuario').value;
+    const contenido = document.getElementById('resultado').innerText.split('\n');
+
+    doc.setFillColor(0, 86, 179);
+    doc.rect(0, 0, 210, 20, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Calculadora de Prestaciones Laborales', 105, 12, { align: 'center' });
+
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Resultados para: ${nombre}`, 14, 30);
+
+    let y = 40;
+    contenido.forEach(linea => {
+      if (y > 280) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.text(linea, 14, y);
+      y += 8;
+    });
+
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text('Generado con la Calculadora de Prestaciones Laborales | LFT México', 14, 290);
+
+    doc.save("prestaciones_laborales.pdf");
+  }
+</script>
+
+</body>
+</html>
